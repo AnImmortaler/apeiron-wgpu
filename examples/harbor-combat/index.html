@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>APEIRON-WGPU v0.0.1 · UNIFIED CORE · 雨港战术实战</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #060a10; color: #e2e8f0;
+    font: 12px/1.42 system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #app { position: fixed; inset: 0; }
+  #gl { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+  /* 左侧 UNIFIED CORE 控制台（复刻经典深海玻璃质感，按 H 可收起） */
+  #panel {
+    position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 25;
+    width: 282px; max-height: calc(100vh - 24px); overflow-y: auto;
+    background: rgba(11, 16, 25, 0.86); border: 1px solid rgba(96, 165, 250, 0.24);
+    border-radius: 10px; padding: 11px 12px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+    scrollbar-width: thin; scrollbar-color: #334155 transparent;
+    transition: transform .18s ease, opacity .18s ease;
+    contain: layout style;
+  }
+  #panel.hidden { transform: translateX(-310px); opacity: 0; pointer-events: none; }
+  .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .p-brand { font-weight: 800; font-size: 13.5px; color: #f8fafc; letter-spacing: 0.4px; }
+  .p-badge {
+    font: 700 10px/1 ui-monospace, Consolas, monospace;
+    background: rgba(37, 99, 235, 0.25); color: #60a5fa;
+    border: 1px solid rgba(96, 165, 250, 0.45); border-radius: 4px; padding: 3px 6px;
+  }
+
+  .stat-grid {
+    display: grid; grid-template-columns: 82px 1fr; gap: 2px 6px;
+    font: 11px/1.45 ui-monospace, 'JetBrains Mono', Consolas, monospace;
+    background: rgba(15, 23, 36, 0.72); border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 6px; padding: 6px 8px; margin-bottom: 10px;
+  }
+  .sk { color: #94a3b8; }
+  .sv { color: #e2e8f0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sv.ok { color: #4ade80; font-weight: 700; }
+  .sv.cyan { color: #38bdf8; }
+
+  .sec-lbl {
+    font-size: 11px; color: #94a3b8; font-weight: 600; margin: 9px 0 5px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .btn-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px; }
+  .btn-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 6px; }
+
+  button, select {
+    font: 11.5px/1.3 inherit; color: #cbd5e1;
+    background: #172234; border: 1px solid #2c3e58; border-radius: 5px;
+    padding: 5px 7px; cursor: pointer; transition: background .12s, border-color .12s, color .12s;
+  }
+  button:hover, select:hover { background: #21324c; border-color: #60a5fa; color: #fff; }
+  select { width: 100%; margin-bottom: 6px; outline: none; }
+  button.on { background: #2563eb; border-color: #60a5fa; color: #fff; font-weight: 600; }
+  button.amber { background: #c26a0a; border-color: #f59e0b; color: #fff; font-weight: 700; }
+  button.amber:hover { background: #d97706; }
+
+  .sl-row { display: grid; grid-template-columns: 58px 1fr 40px; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .sl-lbl { color: #cbd5e1; font-size: 11.5px; }
+  .sl-val { font: 11px ui-monospace, Consolas, monospace; color: #e2e8f0; text-align: right; }
+  input[type="range"] {
+    width: 100%; height: 4px; accent-color: #f59e0b; cursor: pointer;
+    background: #273449; border-radius: 2px;
+  }
+  .p-foot {
+    font-size: 10.5px; color: #94a3b8; line-height: 1.45;
+    border-top: 1px solid rgba(148, 163, 184, 0.16); padding-top: 7px; margin-top: 6px;
+  }
+
+  /* 右上快捷栏 + 战术目标追踪 */
+  #top-right {
+    position: fixed; right: 12px; top: 12px; z-index: 25;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+  }
+  .tr-btns { display: flex; gap: 6px; }
+  .tr-btns button {
+    background: rgba(11, 16, 25, 0.84); border-color: rgba(148, 163, 184, 0.28);
+    padding: 5px 10px;
+  }
+  #mission-box {
+    background: rgba(11, 16, 25, 0.80); border: 1px solid rgba(245, 158, 11, 0.36);
+    border-radius: 8px; padding: 7px 11px; min-width: 196px; text-align: right;
+    contain: layout style paint;
+  }
+  .m-head { font-size: 10.5px; letter-spacing: 1px; color: #fbbf24; font-weight: 700; margin-bottom: 3px; }
+  .m-line { font: 11.5px/1.5 ui-monospace, 'JetBrains Mono', Consolas, monospace; color: #e2e8f0; }
+
+  /* 底部战斗 HUD + 极简提示条 */
+  #bottom-stack {
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+  }
+  #combat-bar {
+    display: flex; align-items: center; gap: 16px;
+    background: rgba(10, 15, 24, 0.82); border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 9px; padding: 7px 16px;
+    font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+    contain: layout style paint;
+  }
+  #combat-bar.hide { display: none; }
+  .hp-wrap { display: flex; align-items: center; gap: 8px; }
+  .hp-label { font-size: 11px; color: #94a3b8; font-weight: 700; }
+  .hp-track { width: 116px; height: 7px; background: rgba(148, 163, 184, 0.22); border-radius: 4px; overflow: hidden; }
+  #hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #10b981, #34d399); transition: width .12s; }
+  #hp-num { font-size: 13px; font-weight: 700; color: #e2e8f0; min-width: 30px; }
+  .sep { width: 1px; height: 20px; background: rgba(148, 163, 184, 0.25); }
+  #ammo-num { font-size: 16px; font-weight: 800; color: #fbbf24; min-width: 68px; text-align: center; }
+  #ammo-sub { font-size: 10px; color: #94a3b8; text-align: center; }
+  #bottom-hint {
+    background: rgba(10, 15, 24, 0.72); border: 1px solid rgba(148, 163, 184, 0.20);
+    border-radius: 6px; padding: 4px 12px; font-size: 11px; color: #cbd5e1; white-space: nowrap;
+  }
+
+  /* 准星 / 命中反馈 / 受击晕影 */
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 24px; height: 24px; pointer-events: none; z-index: 18; transition: opacity .12s;
+  }
+  #crosshair span { position: absolute; background: rgba(248, 250, 252, 0.88); box-shadow: 0 0 3px rgba(0, 0, 0, 0.9); }
+  #crosshair .t { left: 11px; top: 1px; width: 2px; height: 6px; }
+  #crosshair .b { left: 11px; bottom: 1px; width: 2px; height: 6px; }
+  #crosshair .l { left: 1px; top: 11px; width: 6px; height: 2px; }
+  #crosshair .r { right: 1px; top: 11px; width: 6px; height: 2px; }
+  #crosshair .dot { left: 11px; top: 11px; width: 2px; height: 2px; background: #fbbf24; }
+
+  #hitmarker {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(45deg);
+    width: 22px; height: 22px; pointer-events: none; z-index: 19; opacity: 0; transition: opacity .08s;
+  }
+  #hitmarker.on { opacity: 1; }
+  #hitmarker span { position: absolute; background: #fff; }
+  #hitmarker.kill span { background: #ef4444; }
+  #hitmarker .h1 { left: 10px; top: 0; width: 2px; height: 7px; }
+  #hitmarker .h2 { left: 10px; bottom: 0; width: 2px; height: 7px; }
+  #hitmarker .h3 { left: 0; top: 10px; width: 7px; height: 2px; }
+  #hitmarker .h4 { right: 0; top: 10px; width: 7px; height: 2px; }
+
+  #dmg-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 17; opacity: 0;
+    background: radial-gradient(circle at center, rgba(220, 38, 38, 0) 48%, rgba(220, 38, 38, 0.56) 100%);
+    transition: opacity .18s ease-out;
+  }
+  #dmg-vignette.on { opacity: 1; }
+
+  #banner {
+    position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%); z-index: 22;
+    background: rgba(10, 15, 24, 0.88); border: 1px solid rgba(251, 191, 36, 0.55);
+    border-radius: 10px; padding: 13px 22px; text-align: center; pointer-events: none;
+    transition: opacity .2s;
+  }
+  #banner.hide { opacity: 0; }
+  #banner-title { font-size: 15px; font-weight: 800; color: #fbbf24; letter-spacing: 0.5px; }
+  #banner-sub { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
+
+  #boot {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+    background: #060a10; transition: opacity .35s ease;
+  }
+  #boot.done { opacity: 0; pointer-events: none; }
+  .boot-box { text-align: center; padding: 24px 32px; border: 1px solid #223047; border-radius: 10px; background: #0d1420; min-width: 300px; }
+  .boot-title { font-size: 17px; font-weight: 800; letter-spacing: 1.8px; color: #fbbf24; margin-bottom: 8px; }
+  #boot-msg { font-size: 12px; color: #94a3b8; }
+
+  #fatal {
+    display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 60; background: #2a1215; border: 1px solid #f87171; color: #fecaca;
+    padding: 18px 22px; border-radius: 8px; max-width: 520px; font-size: 13px; line-height: 1.55;
+  }
+
+  @media (max-width: 760px) {
+    #panel { width: 238px; padding: 8px 9px; }
+    #bottom-hint { display: none; }
+    .hp-track { width: 72px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="dmg-vignette"></div>
+
+  <div id="crosshair">
+    <span class="t"></span><span class="b"></span>
+    <span class="l"></span><span class="r"></span>
+    <span class="dot"></span>
+  </div>
+  <div id="hitmarker">
+    <span class="h1"></span><span class="h2"></span>
+    <span class="h3"></span><span class="h4"></span>
+  </div>
+
+  <!-- 左侧 UNIFIED CORE 控制面板 -->
+  <aside id="panel">
+    <div class="p-head">
+      <span class="p-brand">APEIRON-WGPU v0.0.1</span>
+      <span class="p-badge">UNIFIED CORE</span>
+    </div>
+    <div class="stat-grid">
+      <span class="sk">显卡适配器</span><span id="st-gpu" class="sv">WebGPU Init...</span>
+      <span class="sk">渲染分辨率</span><span id="st-res" class="sv">-</span>
+      <span class="sk">实时 FPS/低帧</span><span id="st-fps" class="sv ok">-</span>
+      <span class="sk">GPU 各阶段</span><span id="st-gpu-ms" class="sv cyan">-</span>
+      <span class="sk">同屏三通道</span><span id="st-scene" class="sv">-</span>
+    </div>
+
+    <div class="sec-lbl"><span>相机模式与画质预设</span></div>
+    <div class="btn-row3" id="cam-row">
+      <button data-cam="fps" class="on">第一人称</button>
+      <button data-cam="free">自由飞行</button>
+      <button data-cam="orbit">电影巡航</button>
+    </div>
+    <select id="preset-sel">
+      <option value="low">Low (0.65x · 1K PBR · 核显/轻薄本)</option>
+      <option value="medium">Medium (0.85x · 1K PBR · 均衡流畅)</option>
+      <option value="high" selected>High (1.0x · 2K PBR · 4xMSAA)</option>
+      <option value="ultra">Ultra (1.0x · 2xDPR · 4xMSAA 旗舰)</option>
+    </select>
+
+    <div class="sec-lbl"><span>统一管线实时 A/B 验证</span></div>
+    <div class="btn-grid2">
+      <button id="btn-ssr" class="on">SSR 倒影: 开</button>
+      <button id="btn-planar">平面镜像反射: 关</button>
+      <button id="btn-rain" class="on">共享雨洼湿滑: 开</button>
+      <button id="btn-gtao" class="on">共享 GTAO: 开</button>
+      <button id="btn-mb" class="on">运动模糊: 开</button>
+      <button id="btn-combat" class="amber">脉冲枪战模式: 开</button>
+      <button id="btn-agx" class="on">调色: AgX 电影</button>
+      <button id="btn-tac">战术枪灯: 关</button>
+    </div>
+
+    <div class="sec-lbl"><span>天气氛围预设</span></div>
+    <div class="btn-row3" id="weather-row">
+      <button data-w="sunset" class="amber">晚霞港湾</button>
+      <button data-w="clear">晴朗北海</button>
+      <button data-w="storm">暴雨夜雾</button>
+    </div>
+
+    <div class="sl-row">
+      <span class="sl-lbl">降雨强度</span>
+      <input id="sl-rain" type="range" min="0" max="100" step="1" value="75" />
+      <span id="val-rain" class="sl-val">75%</span>
+    </div>
+    <div class="sl-row">
+      <span class="sl-lbl">太阳高度</span>
+      <input id="sl-sun" type="range" min="-10" max="60" step="1" value="5" />
+      <span id="val-sun" class="sl-val">5°</span>
+    </div>
+    <div class="sl-row">
+      <span class="sl-lbl">镜头曝光</span>
+      <input id="sl-exp" type="range" min="0.60" max="1.80" step="0.02" value="1.08" />
+      <span id="val-exp" class="sl-val">1.08</span>
+    </div>
+
+    <div class="btn-grid2" style="margin-top:8px;">
+      <button id="btn-reset">重置战局 (F)</button>
+      <button id="btn-prof">性能诊断 (F3)</button>
+    </div>
+    <div class="p-foot">
+      点击画面直接射击并锁定视角 · 首次开火或移动前敌军仅巡逻不伤血 · 右键全息机瞄 · R 换弹 · V 枪械检视 · T 枪灯
+    </div>
+  </aside>
+
+  <!-- 右上快捷栏与任务追踪 -->
+  <div id="top-right">
+    <div class="tr-btns">
+      <button id="btn-audio">环境音效: 关 (M)</button>
+      <button id="btn-hide">隐藏面板 (H)</button>
+    </div>
+    <div id="mission-box">
+      <div class="m-head">NORTH QUAY // SEC-04</div>
+      <div id="mission-jammers" class="m-line">干扰信标: 3 / 3</div>
+      <div id="mission-hostiles" class="m-line">敌方单位: 11 / 11</div>
+      <div id="mission-time" class="m-line">用时: 00:00</div>
+    </div>
+  </div>
+
+  <!-- 底部状态条 -->
+  <div id="bottom-stack">
+    <div id="combat-bar">
+      <div class="hp-wrap">
+        <span class="hp-label">护甲</span>
+        <div class="hp-track"><div id="hp-fill"></div></div>
+        <span id="hp-num">250</span>
+      </div>
+      <div class="sep"></div>
+      <div>
+        <div id="ammo-num">30 / 30</div>
+        <div id="ammo-sub">M41-APEIRON · PULSE</div>
+      </div>
+    </div>
+    <div id="bottom-hint">APEIRON 统一内核 · 点击画面锁视角/射击 · WASD 行走 · 右键机瞄 · R 换弹 · T 枪灯 · M 音效 · H 隐藏面板</div>
+  </div>
+
+  <div id="banner" class="hide">
+    <div id="banner-title"></div>
+    <div id="banner-sub"></div>
+  </div>
+
+  <div id="boot">
+    <div class="boot-box">
+      <div class="boot-title">APEIRON-WGPU · 雨港实战</div>
+      <div id="boot-msg">正在通过纯 WebGPU 实时烘焙 16 层工业 PBR 贴图与程序化港口...</div>
+    </div>
+  </div>
+  <div id="fatal"></div>
+</div>
+<script type="module">
+import { startHarborCombatApp } from "./main.js";
+startHarborCombatApp();
+</script>
+</body>
+</html>
