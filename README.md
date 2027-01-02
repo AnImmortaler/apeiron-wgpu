@@ -8,6 +8,12 @@
 > - **离线发行包**：[离线单文件下载 (v0.0.1 Release)](https://github.com/AnImmortaler/apeiron-wgpu/releases/tag/v0.0.1)
 >
 > 当前处于早期公开预览阶段（`v0.0.1`），定位为面向零外部资产与 AI 辅助工作流的轻量纯 WebGPU 3D 渲染内核。
+
+| Starter 3D 展示厅（`329 KB` 离线单文件） | 雨港战术枪战 FPS（`538 KB` 零外部资产实战） |
+| :---: | :---: |
+| [![APEIRON-WGPU Starter 3D 展示厅](docs/screenshots/starter.jpg)](https://animmortaler.github.io/apeiron-wgpu/examples/starter/index.html) | [![APEIRON-WGPU 雨港战术枪战 FPS](docs/screenshots/harbor-combat.jpg)](https://animmortaler.github.io/apeiron-wgpu/examples/harbor-combat/index.html) |
+| 4× MSAA · CSM 2048 · 平面反射 · 程序化 PBR 烘焙（2ms）· 管线预热 41ms | 16 层 GPU PBR 烘焙 · 湿润水洼 SSR · 4× MSAA 视模 · IK 双足机甲 · 60/60 FPS |
+
 ---
 
 ## 核心特性
@@ -39,7 +45,8 @@ apeiron-wgpu/
 ├── CHANGELOG.md                    # 版本发布记录
 ├── ARCHITECTURE.md                 # 引擎架构宪法 v2.1
 ├── docs/
-│   └── API.md                      # 核心 API 速查文档
+│   ├── API.md                      # 核心 API 速查文档
+│   └── screenshots/                # 实机渲染预览截图
 ├── engine/                         # 纯净零依赖 WebGPU 3D 引擎内核
 │   ├── index.js                    # 统一对外聚合入口
 │   ├── core/                       # 硬件分级预设、场景图与骨骼动画
